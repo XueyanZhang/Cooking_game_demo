@@ -1,0 +1,14 @@
+{
+    "wechatgame": {
+        "appid": "wx000000000000000",
+        "orientation": "portrait",
+        "deviceOrientationMode": "auto",
+        "showFPS": false,
+        "renderMode": 0,
+        "enableSubpackage": false,
+        "startSceneAssetBundle": false,
+        "subpackages": [],
+        "remoteFolderName": "remote",
+        "md5Cache": false
+    }
+}
