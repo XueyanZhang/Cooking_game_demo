@@ -9,16 +9,16 @@ import {
 import { GameManager } from './GameManager';
 import { DropZone } from './DropZone';
 import { ZoneType } from './GameManager';
-import { Ingredient } from './Ingredient';
+import { Ingredient, IngredientType } from './Ingredient';
 const { ccclass, property } = _decorator;
 
 /**
  * GameScene - 《百味小厨》主场景控制器
  *
- * 步骤 2 新增功能：
- * - 初始化 GameManager
- * - 动态创建锅区、垃圾桶、库存区节点（用 Graphics 绘制纯色方块，无需贴图）
- * - 生成初始食材方块用于验收测试
+ * 步骤 4 新增功能：
+ * - 新增辅菜锅区（蓝色小锅）
+ * - 生成辅菜食材（天蓝色方块）用于验收：熟后永不焦糊，常驻锅中
+ * - 主菜食材行（白色）与辅菜食材行（青色）分排显示
  */
 @ccclass('GameScene')
 export class GameScene extends Component {
@@ -51,23 +51,30 @@ export class GameScene extends Component {
         const canvas = this.node.parent; // Canvas 节点
         if (!canvas) return;
 
-        // ① 锅区（橙色，居中偏上）
-        const potNode = this._createColorBlock('PotArea', new Color(255, 150, 50, 200), 300, 200);
-        potNode.setPosition(0, 100, 0);
+        // ① 主菜锅区（橙色，居中偏上）
+        const potNode = this._createColorBlock('PotArea_Main', new Color(255, 150, 50, 200), 280, 180);
+        potNode.setPosition(-180, 120, 0);
         const potZone = potNode.addComponent(DropZone);
         potZone.zoneType = ZoneType.POT;
         canvas.addChild(potNode);
 
-        // ② 垃圾桶（红色，右下角）
+        // ② 辅菜锅区（蓝色，居中偏上，右侧）
+        const sidePotNode = this._createColorBlock('PotArea_Side', new Color(80, 160, 220, 200), 180, 140);
+        sidePotNode.setPosition(200, 120, 0);
+        const sidePotZone = sidePotNode.addComponent(DropZone);
+        sidePotZone.zoneType = ZoneType.POT;
+        canvas.addChild(sidePotNode);
+
+        // ③ 垃圾桶（红色，右下角）
         const trashNode = this._createColorBlock('TrashArea', new Color(220, 60, 60, 200), 120, 120);
-        trashNode.setPosition(500, -250, 0);
+        trashNode.setPosition(500, -300, 0);
         const trashZone = trashNode.addComponent(DropZone);
         trashZone.zoneType = ZoneType.TRASH;
         canvas.addChild(trashNode);
 
-        // ③ 库存区（蓝色，底部，仅视觉参考，不是 DropZone）
-        const stockNode = this._createColorBlock('StockArea', new Color(100, 150, 255, 120), 400, 120);
-        stockNode.setPosition(0, -250, 0);
+        // ④ 库存区（半透明灰，底部，仅视觉参考）
+        const stockNode = this._createColorBlock('StockArea', new Color(160, 160, 160, 80), 600, 80);
+        stockNode.setPosition(0, -300, 0);
         canvas.addChild(stockNode);
 
         const gmZones = GameManager.instance?.getDropZones();
@@ -80,23 +87,45 @@ export class GameScene extends Component {
         const canvas = this.node.parent;
         if (!canvas) return;
 
-        const count = this.initialIngredientCount;
-        const spacing = 100;
-        const startX = -((count - 1) * spacing) / 2;
+        // ── 主菜食材（白色，底部第一排）─────────────────
+        const mainCount = this.initialIngredientCount;
+        const mainSpacing = 100;
+        const mainStartX = -((mainCount - 1) * mainSpacing) / 2;
 
-        for (let i = 0; i < count; i++) {
-            const ingredientNode = this._createColorBlock(
-                `Ingredient_${i}`,
+        for (let i = 0; i < mainCount; i++) {
+            const node = this._createColorBlock(
+                `MainIngredient_${i}`,
                 new Color(255, 255, 255, 255),
-                80,
-                80
+                80, 80
             );
-            ingredientNode.setPosition(startX + i * spacing, -250, 0);
-            ingredientNode.addComponent(Ingredient);
-            canvas.addChild(ingredientNode);
+            node.setPosition(mainStartX + i * mainSpacing, -300, 0);
+            const comp = node.addComponent(Ingredient);
+            comp.ingredientType = IngredientType.MAIN_DISH;
+            comp.cookedTime = 5;
+            comp.burntTime = 8;
+            canvas.addChild(node);
         }
 
-        console.log(`[GameScene] 生成 ${count} 个食材节点`);
+        // ── 辅菜食材（青色，底部第二排，右侧）────────────
+        const sideCount = 2;
+        const sideSpacing = 100;
+        const sideStartX = 150;
+
+        for (let i = 0; i < sideCount; i++) {
+            const node = this._createColorBlock(
+                `SideIngredient_${i}`,
+                new Color(180, 230, 255, 255), // 浅蓝：辅菜视觉区分
+                80, 80
+            );
+            node.setPosition(sideStartX + i * sideSpacing, -230, 0);
+            const comp = node.addComponent(Ingredient);
+            comp.ingredientType = IngredientType.SIDE_DISH;
+            comp.cookedTime = 4;   // 辅菜熟得稍快
+            // burntTime 对辅菜无效，保留默认值即可
+            canvas.addChild(node);
+        }
+
+        console.log(`[GameScene] 生成 ${mainCount} 个主菜 + ${sideCount} 个辅菜`);
     }
 
     // ── 工具方法：创建纯色方块（Graphics 实现，无需贴图）──────────

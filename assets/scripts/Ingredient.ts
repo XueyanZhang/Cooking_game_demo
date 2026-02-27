@@ -8,16 +8,28 @@ import {
     Vec3,
     EventTouch,
     tween,
+    CCInteger,
 } from 'cc';
 import { GameManager, ZoneType } from './GameManager';
 const { ccclass, property } = _decorator;
 
+// ── 食材类型枚举 ──────────────────────────────────────
+/**
+ * IngredientType - 食材类别
+ *  MAIN_DISH  主菜：经历 RAW → COOKED → BURNT 完整状态机
+ *  SIDE_DISH  辅菜：仅 RAW → COOKED，熟后常驻锅中不再变化
+ */
+export enum IngredientType {
+    MAIN_DISH = 0,
+    SIDE_DISH = 1,
+}
+
 // ── 烹饪状态枚举 ──────────────────────────────────────
 /**
- * CookingState - 主菜食材的生命周期状态
+ * CookingState - 食材的烹饪生命周期
  *  RAW    白色：刚放入锅前和锅中初始状态（生）
  *  COOKED 绿色：达到 cookedTime 后变熟
- *  BURNT  黑色：达到 burntTime 后焦糊，不可用
+ *  BURNT  黑色：仅主菜，达到 burntTime 后焦糊，不可用
  */
 export enum CookingState {
     RAW = 0,
@@ -41,17 +53,26 @@ export enum CookingState {
 export class Ingredient extends Component {
 
     // ── 颜色常量 ──────────────────────────────────────
-    static readonly COLOR_NORMAL = new Color(255, 255, 255, 255); // 白色（生）
-    static readonly COLOR_HIGHLIGHT = new Color(255, 220, 50, 255); // 黄色（高亮）
-    static readonly COLOR_IN_POT = new Color(255, 255, 255, 255); // 白色（刚入锅，RAW）
-    static readonly COLOR_COOKED = new Color(80, 220, 80, 255); // 绿色（熟）
-    static readonly COLOR_BURNT = new Color(40, 40, 40, 255); // 黑色（焦糊）
+    static readonly COLOR_NORMAL = new Color(255, 255, 255, 255);    // 白色（生）
+    static readonly COLOR_HIGHLIGHT = new Color(255, 220, 50, 255);  // 黄色（高亮）
+    static readonly COLOR_IN_POT = new Color(255, 255, 255, 255);    // 白色（刚入锅，RAW）
+    static readonly COLOR_COOKED = new Color(80, 220, 80, 255);      // 绿色（熟）
+    static readonly COLOR_BURNT = new Color(40, 40, 40, 255);        // 黑色（焦糊）
+    static readonly COLOR_SIDE_COOKED = new Color(100, 200, 255, 255); // 天蓝色（辅菜熟）
+
+    // ── 食材类型 ──────────────────────────────────────
+    // ⚠️ Cocos Creator 不支持将 TS enum 直接作为 type 参数，须改用 CCInteger
+    @property({
+        type: CCInteger,
+        tooltip: '食材类别：0=MAIN_DISH 主菜（有焦糊）/ 1=SIDE_DISH 辅菜（无焦糊，常驻锅中）'
+    })
+    ingredientType: IngredientType = IngredientType.MAIN_DISH;
 
     // ── 可配置烹饪参数 ────────────────────────────────
     @property({ tooltip: '变熟所需秒数（RAW → COOKED）' })
     cookedTime: number = 5;
 
-    @property({ tooltip: '变焦糊所需秒数（RAW → BURNT，需大于 cookedTime）' })
+    @property({ tooltip: '变焦糊所需秒数（仅主菜有效，RAW → BURNT，需大于 cookedTime）' })
     burntTime: number = 8;
 
     // ── 私有状态 ──────────────────────────────────────
@@ -71,6 +92,12 @@ export class Ingredient extends Component {
     // ── 公开只读访问器 ────────────────────────────────
     get cookingState(): CookingState { return this._cookingState; }
     get isBurnt(): boolean { return this._cookingState === CookingState.BURNT; }
+    get isSideDish(): boolean { return this.ingredientType === IngredientType.SIDE_DISH; }
+    /** 辅菜熟成后视为可随时取用（参与交付） */
+    get isReadyToServe(): boolean {
+        if (this.isSideDish) return this._cookingState === CookingState.COOKED;
+        return this._cookingState === CookingState.COOKED;
+    }
 
     onLoad() {
         this._graphics = this.getComponent(Graphics);
@@ -103,7 +130,12 @@ export class Ingredient extends Component {
             this._enterState(CookingState.COOKED);
         }
 
-        if (this._cookingState === CookingState.COOKED && this._cookTimer >= this.burntTime) {
+        // 焦糊逻辑仅对主菜生效；辅菜熟后已停止计时，不会进入此分支
+        if (
+            this.ingredientType === IngredientType.MAIN_DISH &&
+            this._cookingState === CookingState.COOKED &&
+            this._cookTimer >= this.burntTime
+        ) {
             this._enterState(CookingState.BURNT);
         }
     }
@@ -114,11 +146,18 @@ export class Ingredient extends Component {
         this._cookingState = state;
         switch (state) {
             case CookingState.COOKED:
-                console.log('[Ingredient] 状态变化：RAW → COOKED（变熟）');
-                this._setColor(Ingredient.COLOR_COOKED);
+                if (this.ingredientType === IngredientType.SIDE_DISH) {
+                    // 辅菜：变熟后使用独特颜色，停止计时，常驻锅中
+                    console.log('[Ingredient] 辅菜状态变化：RAW → COOKED（常驻锅中，不会焦糊）');
+                    this._setColor(Ingredient.COLOR_SIDE_COOKED);
+                    this._isCooking = false; // 辅菜熟后停止计时，永不焦糊
+                } else {
+                    console.log('[Ingredient] 主菜状态变化：RAW → COOKED（变熟）');
+                    this._setColor(Ingredient.COLOR_COOKED);
+                }
                 break;
             case CookingState.BURNT:
-                console.log('[Ingredient] 状态变化：COOKED → BURNT（焦糊）');
+                console.log('[Ingredient] 主菜状态变化：COOKED → BURNT（焦糊）');
                 this._setColor(Ingredient.COLOR_BURNT);
                 this._isCooking = false; // 焦糊后停止计时
                 break;
@@ -220,12 +259,16 @@ export class Ingredient extends Component {
         // 未命中任何区域
         if (this._inPot) {
             // 从锅中拖出但未命中垃圾桶：判断状态
-            if (this._cookingState === CookingState.COOKED ||
-                this._cookingState === CookingState.BURNT) {
-                // 熟/焦糊可拿出，停止计时，标记离锅
+            const canLeave =
+                this._cookingState === CookingState.COOKED ||
+                this._cookingState === CookingState.BURNT;
+
+            if (canLeave) {
+                // 熟/焦糊（主菜）或 熟（辅菜）均可从锅中取出
                 this._inPot = false;
                 this._isCooking = false;
-                console.log('[Ingredient] 已从锅区取出（状态保留：' + CookingState[this._cookingState] + '）');
+                const typeLabel = this.ingredientType === IngredientType.SIDE_DISH ? '辅菜' : '主菜';
+                console.log(`[Ingredient] ${typeLabel}已从锅区取出（状态：${CookingState[this._cookingState]}）`);
                 this._restoreStateColor();
             } else {
                 // 生的不允许随意拖出：吸回锅中心
@@ -264,9 +307,20 @@ export class Ingredient extends Component {
     /** 根据当前烹饪状态恢复对应颜色 */
     private _restoreStateColor() {
         switch (this._cookingState) {
-            case CookingState.RAW: this._setColor(Ingredient.COLOR_IN_POT); break;
-            case CookingState.COOKED: this._setColor(Ingredient.COLOR_COOKED); break;
-            case CookingState.BURNT: this._setColor(Ingredient.COLOR_BURNT); break;
+            case CookingState.RAW:
+                this._setColor(Ingredient.COLOR_IN_POT);
+                break;
+            case CookingState.COOKED:
+                // 辅菜熟色（天蓝）vs 主菜熟色（绿）
+                this._setColor(
+                    this.ingredientType === IngredientType.SIDE_DISH
+                        ? Ingredient.COLOR_SIDE_COOKED
+                        : Ingredient.COLOR_COOKED
+                );
+                break;
+            case CookingState.BURNT:
+                this._setColor(Ingredient.COLOR_BURNT);
+                break;
         }
     }
 
