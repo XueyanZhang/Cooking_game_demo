@@ -10,15 +10,16 @@ import { GameManager } from './GameManager';
 import { DropZone } from './DropZone';
 import { ZoneType } from './GameManager';
 import { Ingredient, IngredientType } from './Ingredient';
+import { CustomerManager } from './CustomerManager';
 const { ccclass, property } = _decorator;
 
 /**
  * GameScene - 《百味小厨》主场景控制器
  *
- * 步骤 4 新增功能：
- * - 新增辅菜锅区（蓝色小锅）
- * - 生成辅菜食材（天蓝色方块）用于验收：熟后永不焦糊，常驻锅中
- * - 主菜食材行（白色）与辅菜食材行（青色）分排显示
+ * 步骤 5 新增功能：
+ * - 新增顾客等待区背景色块（屏幕上方）
+ * - 创建 CustomerManager 节点并启动顾客生成系统
+ * - 顾客每隔数秒依次出现，耐心条实时衰减，超时自动离场
  */
 @ccclass('GameScene')
 export class GameScene extends Component {
@@ -38,7 +39,9 @@ export class GameScene extends Component {
     start() {
         console.log('[GameScene] start - 游戏开始，关卡时长：', this.levelDuration, '秒');
         this._setupZones();
+        this._setupCustomerArea();
         this._spawnIngredients();
+        this._startCustomerManager();
     }
 
     update(deltaTime: number) {
@@ -79,6 +82,45 @@ export class GameScene extends Component {
 
         const gmZones = GameManager.instance?.getDropZones();
         console.log('[GameScene] 已注册区域数：', gmZones?.length ?? 0);
+    }
+
+    // ── 顾客等待区 ────────────────────────────────────────────
+
+    /**
+     * 在屏幕上方创建顾客等待区背景色块（紫色半透明占位）。
+     * 实际顾客节点由 CustomerManager 动态生成并添加到同一 Canvas。
+     */
+    private _setupCustomerArea() {
+        const canvas = this.node.parent;
+        if (!canvas) return;
+
+        const waitAreaNode = this._createColorBlock(
+            'CustomerWaitArea',
+            new Color(160, 100, 220, 60),  // 淡紫半透明
+            700, 140
+        );
+        waitAreaNode.setPosition(0, 320, 0);
+        canvas.addChild(waitAreaNode);
+
+        console.log('[GameScene] 顾客等待区已创建');
+    }
+
+    /**
+     * 创建 CustomerManager 节点并挂载组件，启动顾客生成系统。
+     * CustomerManager 自身实现 update() 驱动定时生成。
+     */
+    private _startCustomerManager() {
+        const canvas = this.node.parent;
+        if (!canvas) return;
+
+        const cmNode = new Node('CustomerManager');
+        const cm = cmNode.addComponent(CustomerManager);
+        cm.maxSlots = 5;
+        cm.spawnInterval = 5;   // 每 5 秒生成一个顾客
+        cm.customerPatience = 15; // 每个顾客耐心 15 秒
+        canvas.addChild(cmNode);
+
+        console.log('[GameScene] CustomerManager 已启动');
     }
 
     // ── 食材生成 ─────────────────────────────────────────────────
