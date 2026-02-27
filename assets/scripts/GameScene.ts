@@ -5,12 +5,13 @@ import {
     Graphics,
     UITransform,
     Color,
+    Label,
 } from 'cc';
 import { GameManager } from './GameManager';
 import { DropZone } from './DropZone';
 import { ZoneType } from './GameManager';
 import { Ingredient, IngredientType } from './Ingredient';
-import { CustomerManager } from './CustomerManager';
+import { CustomerManager, DISH_NAMES } from './CustomerManager';
 const { ccclass, property } = _decorator;
 
 /**
@@ -135,13 +136,26 @@ export class GameScene extends Component {
         const mainStartX = -((mainCount - 1) * mainSpacing) / 2;
 
         for (let i = 0; i < mainCount; i++) {
+            const dishName = DISH_NAMES[i % DISH_NAMES.length];
             const node = this._createColorBlock(
                 `MainIngredient_${i}`,
                 new Color(255, 255, 255, 255),
                 80, 80
             );
             node.setPosition(mainStartX + i * mainSpacing, -300, 0);
+
+            // 加个显示菜名的标签子节点
+            const labelNode = new Node('DishLabel');
+            labelNode.addComponent(UITransform).setContentSize(80, 24);
+            const label = labelNode.addComponent(Label);
+            label.string = dishName;
+            label.fontSize = 16;
+            label.color = new Color(30, 30, 30, 255);
+            label.isBold = true;
+            node.addChild(labelNode);
+
             const comp = node.addComponent(Ingredient);
+            comp.dishName = dishName;
             comp.ingredientType = IngredientType.MAIN_DISH;
             comp.cookedTime = 5;
             comp.burntTime = 8;
@@ -154,13 +168,27 @@ export class GameScene extends Component {
         const sideStartX = 150;
 
         for (let i = 0; i < sideCount; i++) {
+            // 给辅菜随机分配名字来测试
+            const sideDishName = DISH_NAMES[(mainCount + i) % DISH_NAMES.length];
             const node = this._createColorBlock(
                 `SideIngredient_${i}`,
                 new Color(180, 230, 255, 255), // 浅蓝：辅菜视觉区分
                 80, 80
             );
             node.setPosition(sideStartX + i * sideSpacing, -230, 0);
+
+            // 加个显示菜名的标签子节点
+            const labelNode = new Node('DishLabel');
+            labelNode.addComponent(UITransform).setContentSize(80, 24);
+            const label = labelNode.addComponent(Label);
+            label.string = sideDishName;
+            label.fontSize = 16;
+            label.color = new Color(30, 30, 30, 255);
+            label.isBold = true;
+            node.addChild(labelNode);
+
             const comp = node.addComponent(Ingredient);
+            comp.dishName = sideDishName;
             comp.ingredientType = IngredientType.SIDE_DISH;
             comp.cookedTime = 4;   // 辅菜熟得稍快
             // burntTime 对辅菜无效，保留默认值即可

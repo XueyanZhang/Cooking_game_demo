@@ -39,6 +39,9 @@ export class GameManager extends Component {
 
     private _dropZones: IDropZone[] = [];
 
+    /** 当前玩家持有的金币数 */
+    public gold: number = 0;
+
     onLoad() {
         if (GameManager._instance && GameManager._instance !== this) {
             console.warn('[GameManager] 已存在实例，销毁重复节点');
@@ -73,5 +76,11 @@ export class GameManager extends Component {
     /** 获取所有已注册的 DropZone */
     getDropZones(): IDropZone[] {
         return this._dropZones;
+    }
+
+    /** 增加金币 */
+    addGold(amount: number) {
+        this.gold += amount;
+        console.log(`[GameManager] 金币增加 ${amount}，当前总金币：${this.gold}`);
     }
 }

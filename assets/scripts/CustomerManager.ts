@@ -12,7 +12,7 @@ import { Customer } from './Customer';
 const { ccclass, property } = _decorator;
 
 /** 菜品名称池，随机分配给顾客 */
-const DISH_NAMES = ['红烧肉', '清蒸鱼', '番茄蛋', '宫保鸡', '麻婆豆腐'];
+export const DISH_NAMES = ['红烧肉', '清蒸鱼', '番茄蛋', '宫保鸡', '麻婆豆腐'];
 
 /**
  * CustomerManager - 顾客队列管理器（单例）
@@ -99,6 +99,24 @@ export class CustomerManager extends Component {
             this._customers[idx] = null;
             console.log(`[CustomerManager] 槽位 ${idx} 已释放，当前占用：${this._occupiedCount()}/${this.maxSlots}`);
         }
+    }
+
+    /**
+     * 尝试交付菜品
+     * 遍历所有顾客，寻找需求匹配且未离场的顾客（优先满足靠前生成的）
+     * 返回是否交付成功
+     */
+    tryDeliver(dishName: string): boolean {
+        for (let i = 0; i < this._customers.length; i++) {
+            const customer = this._customers[i];
+            if (customer && customer.dishName === dishName) {
+                console.log(`[CustomerManager] 顾客 ${i} 正在等待 ${dishName}，匹配成功！`);
+                customer.depart(); // 成功交付离场
+                return true;
+            }
+        }
+        console.log(`[CustomerManager] 当前没有顾客需要 ${dishName}，匹配失败！`);
+        return false;
     }
 
     // ── 私有方法 ──────────────────────────────────────────

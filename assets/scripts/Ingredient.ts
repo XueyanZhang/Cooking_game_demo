@@ -9,8 +9,10 @@ import {
     EventTouch,
     tween,
     CCInteger,
+    Label,
 } from 'cc';
 import { GameManager, ZoneType } from './GameManager';
+import { CustomerManager } from './CustomerManager';
 const { ccclass, property } = _decorator;
 
 // ── 食材类型枚举 ──────────────────────────────────────
@@ -68,6 +70,10 @@ export class Ingredient extends Component {
     })
     ingredientType: IngredientType = IngredientType.MAIN_DISH;
 
+    // ── 食材需求属性 ──────────────────────────────────
+    @property({ tooltip: '当前食材代表的菜品名称（用于交付匹配顾客）' })
+    dishName: string = '';
+
     // ── 可配置烹饪参数 ────────────────────────────────
     @property({ tooltip: '变熟所需秒数（RAW → COOKED）' })
     cookedTime: number = 5;
@@ -88,6 +94,9 @@ export class Ingredient extends Component {
     private _cookTimer: number = 0;
     /** 是否正在烹饪（锅中且未焦糊） */
     private _isCooking: boolean = false;
+
+    /** 上次点击时间，用于双击检测 */
+    private _lastTapTime: number = 0;
 
     // ── 公开只读访问器 ────────────────────────────────
     get cookingState(): CookingState { return this._cookingState; }
@@ -196,7 +205,16 @@ export class Ingredient extends Component {
 
     private _onTouchEnd(event: EventTouch) {
         if (!this._isDragging) {
-            // 纯点击：短暂高亮后恢复当前状态颜色
+            // 纯点击：判断双击交付或短暂高亮
+            const now = Date.now();
+            if (now - this._lastTapTime < 300 && this.isReadyToServe && this._inPot) {
+                // 双击在锅里且熟了的食材，尝试交付
+                this._handleDeliver();
+                this._lastTapTime = 0; // 防止三连击再次触发
+                return;
+            }
+            this._lastTapTime = now;
+
             if (!this._inPot) {
                 this._setColor(Ingredient.COLOR_HIGHLIGHT);
                 this.scheduleOnce(() => {
@@ -208,6 +226,52 @@ export class Ingredient extends Component {
 
         this._isDragging = false;
         this._handleDrop();
+    }
+
+    /** 尝试交付当前食材 */
+    private _handleDeliver() {
+        console.log(`[Ingredient] 玩家双击菜品 [${this.dishName}]，尝试交付...`);
+        const cm = CustomerManager.instance;
+        if (!cm) return;
+
+        const success = cm.tryDeliver(this.dishName);
+        if (success) {
+            // 交付成功
+            GameManager.instance?.addGold(1);
+
+            // 将食材重置回初始状态，方便重复试玩
+            this._inPot = false;
+            this._isCooking = false;
+            this._cookTimer = 0;
+            this._enterState(CookingState.RAW);
+            this._snapBack();
+        } else {
+            // 交付失败
+            this._showFloatText("上错了！");
+        }
+    }
+
+    /** 显示浮动文字动画 */
+    private _showFloatText(msg: string) {
+        const floatNode = new Node("FloatText");
+        const uiTransform = floatNode.addComponent(UITransform);
+        // 让文字不会拦截点击
+        const label = floatNode.addComponent(Label);
+        label.string = msg;
+        label.fontSize = 24;
+        label.color = new Color(255, 60, 60, 255);
+        label.isBold = true;
+
+        floatNode.setPosition(0, 50, 0); // 浮在食材上方
+        this.node.addChild(floatNode);
+
+        // 向上漂浮并变透明
+        tween(floatNode)
+            .by(0.8, { position: new Vec3(0, 40, 0) })
+            .call(() => {
+                floatNode.destroy();
+            })
+            .start();
     }
 
     private _onTouchCancel(_event: EventTouch) {
