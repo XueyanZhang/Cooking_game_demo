@@ -6,6 +6,8 @@ import {
     UITransform,
     Color,
     Label,
+    tween,
+    Vec3,
 } from 'cc';
 const { ccclass, property } = _decorator;
 
@@ -94,13 +96,33 @@ export class Customer extends Component {
 
     // ── 公开接口 ─────────────────────────────────────────
 
-    /** 立即结束顾客（成功交付后调用） */
+    /** 成功交付后：显示飘字「谢谢！」并在 0.6s 后离场 */
     public depart() {
         if (this._departed) return;
         this._departed = true;
         console.log(`[Customer] 顾客（${this.dishName}）满意离场`);
         this.onDepart?.(this);
-        this.node.destroy();
+        this._showThankYouAndDestroy();
+    }
+
+    /** 显示「谢谢！」飘字动画，0.6 秒后销毁顾客节点 */
+    private _showThankYouAndDestroy() {
+        const floatNode = new Node('ThankYouText');
+        floatNode.addComponent(UITransform);
+        const label = floatNode.addComponent(Label);
+        label.string = '谢谢！';
+        label.fontSize = 26;
+        label.color = new Color(80, 220, 80, 255);
+        label.isBold = true;
+        floatNode.setPosition(0, 10, 0);
+        this.node.addChild(floatNode);
+
+        tween(floatNode)
+            .by(0.6, { position: new Vec3(0, 50, 0) })
+            .call(() => {
+                this.node.destroy();
+            })
+            .start();
     }
 
     // ── 私有方法 ──────────────────────────────────────────

@@ -33,6 +33,11 @@ export class GameScene extends Component {
     @property({ type: Number, tooltip: '初始食材数量' })
     initialIngredientCount: number = 3;
 
+    /** 主菜锅区节点引用（供食材单击入锅时定位） */
+    private _mainPotNode: Node | null = null;
+    /** 辅菜锅区节点引用 */
+    private _sidePotNode: Node | null = null;
+
     onLoad() {
         console.log('[GameScene] onLoad - 主场景初始化开始');
     }
@@ -61,6 +66,7 @@ export class GameScene extends Component {
         const potZone = potNode.addComponent(DropZone);
         potZone.zoneType = ZoneType.POT;
         canvas.addChild(potNode);
+        this._mainPotNode = potNode;
 
         // ② 辅菜锅区（蓝色，居中偏上，右侧）
         const sidePotNode = this._createColorBlock('PotArea_Side', new Color(80, 160, 220, 200), 180, 140);
@@ -68,6 +74,7 @@ export class GameScene extends Component {
         const sidePotZone = sidePotNode.addComponent(DropZone);
         sidePotZone.zoneType = ZoneType.POT;
         canvas.addChild(sidePotNode);
+        this._sidePotNode = sidePotNode;
 
         // ③ 垃圾桶（红色，右下角）
         const trashNode = this._createColorBlock('TrashArea', new Color(220, 60, 60, 200), 120, 120);
@@ -159,6 +166,9 @@ export class GameScene extends Component {
             comp.ingredientType = IngredientType.MAIN_DISH;
             comp.cookedTime = 5;
             comp.burntTime = 8;
+            comp.isStockItem = true;
+            comp.stockCount = 3;
+            comp.potTargetNode = this._mainPotNode;  // 主菜 → 主锅
             canvas.addChild(node);
         }
 
@@ -190,7 +200,10 @@ export class GameScene extends Component {
             const comp = node.addComponent(Ingredient);
             comp.dishName = sideDishName;
             comp.ingredientType = IngredientType.SIDE_DISH;
-            comp.cookedTime = 4;   // 辅菜熟得稍快
+            comp.cookedTime = 4;
+            comp.isStockItem = true;
+            comp.stockCount = 3;
+            comp.potTargetNode = this._sidePotNode;  // 辅菜 → 辅锅
             // burntTime 对辅菜无效，保留默认值即可
             canvas.addChild(node);
         }
